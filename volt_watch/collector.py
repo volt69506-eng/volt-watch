@@ -62,7 +62,8 @@ MAX_SSH_HOST_KEYS = 8
 MAX_SSH_KEY_DIRECTORY_ENTRIES = 128
 MAX_SSH_PUBLIC_KEY_BYTES = 16 * 1024
 _SSH_PUBLIC_TYPES = {
-    b"ssh-rsa", b"ssh-dss", b"ssh-ed25519",
+    b"ssh-rsa", b"ssh-dss", b"ssh-ed25519", b"ssh-mldsa44-ed25519",
+    b"ssh-mldsa87-ed25519",
     b"ecdsa-sha2-nistp256", b"ecdsa-sha2-nistp384", b"ecdsa-sha2-nistp521",
     b"sk-ssh-ed25519@openssh.com", b"sk-ecdsa-sha2-nistp256@openssh.com",
 }
@@ -1060,7 +1061,11 @@ def ssh_host_key_algorithms() -> list[dict] | None:
         lines = done.stdout.strip().splitlines()
         match = None
         if len(lines) == 1 and len(lines[0]) <= MAX_SSH_PUBLIC_KEY_BYTES * 2:
-            match = re.fullmatch(r"([1-9][0-9]{0,5})\s+\S+\s+.*\((RSA|DSA|ED25519|ECDSA|ED25519-SK|ECDSA-SK)\)", lines[0])
+            match = re.fullmatch(
+                r"([1-9][0-9]{0,5})\s+\S+\s+.*\("
+                r"(RSA|DSA|ED25519|ECDSA|ED25519-SK|ECDSA-SK|MLDSA44-ED25519|MLDSA87-ED25519)\)",
+                lines[0],
+            )
         if match is None:
             _record_error(reader, "public host key metadata unrecognised", "unknown")
             continue
