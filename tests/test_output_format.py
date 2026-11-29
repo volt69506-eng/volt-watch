@@ -96,3 +96,27 @@ def test_help_documents_format(capsys):
 
     assert raised.value.code == 0
     assert "--format" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    "args",
+    [
+        ["--quiet"],
+        ["--quiet", "--json"],
+        ["--format", "json", "--quiet"],
+        ["--format", "ndjson", "--quiet"],
+    ],
+)
+def test_quiet_suppresses_every_output_format(args, capsys):
+    assert cli.main(args, findings=[]) == 0
+
+    assert capsys.readouterr().out == ""
+
+
+def test_quiet_still_writes_the_json_baseline(tmp_path, capsys):
+    out = tmp_path / "last.json"
+
+    assert cli.main(["--quiet", "--output", str(out)], findings=[_finding()]) == 1
+
+    assert capsys.readouterr().out == ""
+    assert json.loads(out.read_text(encoding="utf-8"))["version"] == 2
