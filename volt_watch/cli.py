@@ -326,12 +326,13 @@ def main(argv=None, findings=None) -> int:
                 print(f"volt-watch: error: {message}", file=sys.stderr)
             return 2
 
-    if fmt == "ndjson":
-        _print_ndjson(payload)
-    elif machine_readable:
-        print(json.dumps(payload, indent=2))
-    elif not args.quiet:
-        _report(findings)
+    if not args.quiet:
+        if fmt == "ndjson":
+            _print_ndjson(payload)
+        elif machine_readable:
+            print(json.dumps(payload, indent=2))
+        else:
+            _report(findings)
 
     # No explicit threshold means today's behaviour: warning and above, or
     # any regression when comparing against a baseline.
