@@ -58,7 +58,7 @@ host; a missing tool is treated as "not applicable" rather than as an error.
 ```console
 $ volt-watch                     # plain report
 $ volt-watch --json              # machine-readable
-$ volt-watch --quiet             # no output; exit code only
+$ volt-watch --quiet             # no stdout in any format; exit code only
 $ volt-watch; echo $?            # 0 = clean, 1 = warnings or worse
 
 $ volt-watch --output /var/lib/volt-watch/last.json
