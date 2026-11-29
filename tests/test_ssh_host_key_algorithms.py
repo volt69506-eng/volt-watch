@@ -276,3 +276,23 @@ def test_dsa_wire_fields_must_be_complete_positive_and_have_no_trailing_bytes(da
     elif damage == "trailing":
         blob += b"extra"
     assert collector._dsa_public_bits(b"ssh-dss " + base64.b64encode(blob)) is None
+
+
+def test_modern_mldsa_host_key_is_recognised_not_degraded(tmp_path, monkeypatch):
+    # Real host key type from OpenSSH 10: ssh-mldsa44-ed25519.
+    path = public_key(tmp_path, monkeypatch, name="mldsa", prefix="ssh-mldsa44-ed25519")
+
+    def run(cmd, *args, **kwargs):
+        return subprocess.CompletedProcess(
+            cmd, 0, "512 SHA256:SENSITIVE_FINGERPRINT host (MLDSA44-ED25519)\n", "SENSITIVE_STDERR"
+        )
+
+    monkeypatch.setattr(collector, "_run", run)
+
+    records = collector.ssh_host_key_algorithms()
+
+    assert records == [{
+        "path": str(path), "algorithm": "MLDSA44-ED25519", "bits": 512
+    }]
+    assert checks.ssh_host_key_algorithms_check(records) == []
+    assert collector.collector_errors() == {}
