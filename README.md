@@ -59,6 +59,7 @@ host; a missing tool is treated as "not applicable" rather than as an error.
 $ volt-watch                     # plain report
 $ volt-watch --json              # machine-readable
 $ volt-watch --quiet             # no stdout in any format; exit code only
+$ volt-watch --version           # print the installed version and exit
 $ volt-watch; echo $?            # 0 = clean, 1 = warnings or worse
 
 $ volt-watch --output /var/lib/volt-watch/last.json

@@ -13,8 +13,10 @@ import json
 import platform
 import sys
 from datetime import datetime, timezone
+from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
+from . import __version__
 from .auditor import audit, audit_with_coverage, check_prefixes, list_checks  # noqa: F401 - audit is a public seam
 
 # Lower is worse; a rise means the finding got more severe. The same ranking
@@ -24,6 +26,14 @@ _SEVERITY_RANK = {"critical": 0, "warning": 1, "info": 2}
 # Bump when the report shape changes in a way a consumer must know about.
 # v2 adds generated_at and coverage; --since keeps reading v1 findings only.
 REPORT_VERSION = 2
+
+
+def _tool_version() -> str:
+    """Installed package version, falling back to the source checkout value."""
+    try:
+        return version("volt-watch")
+    except PackageNotFoundError:
+        return __version__
 
 
 def _generated_at() -> str:
@@ -106,6 +116,11 @@ def _parse_args(argv):
         help="print registered check groups, prefixes, and finding names, then exit",
     )
     parser.add_argument(
+        "--version",
+        action="store_true",
+        help="print the installed version and exit without auditing the host",
+    )
+    parser.add_argument(
         "--fail-on",
         choices=("critical", "warning", "info"),
         help=(
@@ -116,6 +131,17 @@ def _parse_args(argv):
     args = parser.parse_args(argv)
     if args.list_checks and (args.since is not None or args.output is not None):
         parser.error("--list-checks cannot be used with --since or --output")
+    if args.version and (
+        args.check is not None
+        or args.since is not None
+        or args.output is not None
+        or args.fail_on is not None
+        or args.list_checks
+    ):
+        parser.error(
+            "--version cannot be used with --check, --since, --output, "
+            "--fail-on or --list-checks"
+        )
     return args
 
 
@@ -246,6 +272,22 @@ def main(argv=None, findings=None) -> int:
 
     fmt = args.format or "text"
     machine_readable = bool(args.json) or fmt in ("json", "ndjson")
+
+    if args.version:
+        current = _tool_version()
+        if fmt == "ndjson":
+            print(
+                json.dumps(
+                    {"version": current, "report_version": REPORT_VERSION},
+                    separators=(",", ":"),
+                )
+            )
+        elif machine_readable:
+            print(json.dumps({"version": current, "report_version": REPORT_VERSION}, indent=2))
+        else:
+            print(f"volt-watch {current}")
+        return 0
+
     checks = None
     if args.check:
         checks = [
