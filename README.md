@@ -107,10 +107,11 @@ still works exactly as before.
 
 ## Automation
 
-Both machine-readable formats are stable enough to build on. `--format json`
+The machine-readable formats are stable enough to build on. `--format json`
 prints one document, identical to `--json`; `--format ndjson` prints a meta
 line (`version`, `generated_at`, `host`, `coverage`, `counts`) followed by one
-line per finding. Neither contains ANSI codes.
+line per finding; `--format sarif` prints a SARIF 2.1.0 document for GitHub
+code scanning. None contains ANSI codes.
 
 ```console
 # list the checks that need attention
@@ -121,6 +122,14 @@ $ volt-watch --fail-on critical; echo $?
 
 # stream findings one at a time (meta first)
 $ volt-watch --format ndjson | while IFS= read -r line; do echo "$line" | jq -c .; done
+
+# write SARIF and upload it to GitHub code scanning
+$ volt-watch --format sarif > volt-watch.sarif
+$ gzip -c volt-watch.sarif | base64 -w0 > volt-watch.sarif.gz.b64
+$ gh api repos/{owner}/{repo}/code-scanning/sarifs \
+    -f commit_sha="$(git rev-parse HEAD)" \
+    -f ref="refs/heads/main" \
+    -f sarif="$(cat volt-watch.sarif.gz.b64)"
 ```
 
 `--output` always writes the JSON baseline (never NDJSON), so it can be fed

@@ -58,6 +58,53 @@ def _payload(findings, coverage, generated_at=None) -> dict:
     }
 
 
+def _sarif(findings, coverage) -> dict:
+    """Render findings as SARIF 2.1.0 for GitHub code scanning upload.
+
+    Rules are deduplicated by check so the driver lists each rule once while
+    results still carry one entry per finding. Coverage rides on the run as a
+    property; it is not part of the SARIF result model.
+    """
+    level = {"critical": "error", "warning": "warning", "info": "note"}
+    rules = []
+    seen = set()
+    for finding in findings:
+        if finding["check"] in seen:
+            continue
+        seen.add(finding["check"])
+        rules.append({"id": finding["check"], "name": finding["check"]})
+    results = [
+        {
+            "ruleId": finding["check"],
+            "level": level[finding["severity"]],
+            "message": {"text": finding["message"]},
+            "properties": {
+                "severity": finding["severity"],
+                "remedy": finding["remedy"],
+                "evidence": finding.get("evidence"),
+            },
+        }
+        for finding in findings
+    ]
+    return {
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "volt-watch",
+                        "version": str(REPORT_VERSION),
+                        "rules": rules,
+                    }
+                },
+                "results": results,
+                "properties": {"coverage": coverage},
+            }
+        ],
+    }
+
+
 def _parse_args(argv):
     parser = argparse.ArgumentParser(
         prog="volt-watch",
@@ -70,10 +117,11 @@ def _parse_args(argv):
     )
     parser.add_argument(
         "--format",
-        choices=("text", "json", "ndjson"),
+        choices=("text", "json", "ndjson", "sarif"),
         help=(
-            "output format: text (default), a single JSON document, or NDJSON "
-            "with a meta line followed by one line per finding"
+            "output format: text (default), a single JSON document, NDJSON "
+            "with a meta line followed by one line per finding, or SARIF 2.1.0 "
+            "for GitHub code scanning"
         ),
     )
     parser.add_argument(
@@ -245,7 +293,7 @@ def main(argv=None, findings=None) -> int:
         return 2
 
     fmt = args.format or "text"
-    machine_readable = bool(args.json) or fmt in ("json", "ndjson")
+    machine_readable = bool(args.json) or fmt in ("json", "ndjson", "sarif")
     checks = None
     if args.check:
         checks = [
@@ -329,6 +377,8 @@ def main(argv=None, findings=None) -> int:
     if not args.quiet:
         if fmt == "ndjson":
             _print_ndjson(payload)
+        elif fmt == "sarif":
+            print(json.dumps(_sarif(findings, coverage), indent=2))
         elif machine_readable:
             print(json.dumps(payload, indent=2))
         else:
